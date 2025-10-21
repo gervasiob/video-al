@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, MoreHorizontal, FolderKanban } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, FolderKanban, Youtube, FileVideo } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -17,6 +17,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/page-header';
@@ -121,7 +125,24 @@ export default function DashboardPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem>Edit</DropdownMenuItem>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>Edit</DropdownMenuSubTrigger>
+                         <DropdownMenuPortal>
+                            <DropdownMenuSubContent>
+                                {project.sourceType === 'youtube' ? (
+                                    <DropdownMenuItem disabled>
+                                        <Youtube className="mr-2 h-4 w-4"/>
+                                        <span className="truncate">{project.youtubeUrl}</span>
+                                    </DropdownMenuItem>
+                                ) : (
+                                    <DropdownMenuItem disabled>
+                                        <FileVideo className="mr-2 h-4 w-4"/>
+                                        <span className="truncate">{project.sourceVideoPath || 'Uploaded file'}</span>
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuSubContent>
+                        </DropdownMenuPortal>
+                      </DropdownMenuSub>
                       <DropdownMenuItem>Duplicate</DropdownMenuItem>
                       <DropdownMenuItem className="text-red-600">Delete</DropdownMenuItem>
                     </DropdownMenuContent>

@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { diarizeVideoSpeakers } from '@/ai/flows/diarize-video-speakers';
 import { useToast } from '@/hooks/use-toast';
-import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Separator } from '@/components/ui/separator';
 
 // This is a placeholder for a real audio file that would be extracted from the video
 const MOCK_AUDIO_URI = "data:audio/mp3;base64,SUQzBAAAAAAB9AMAAAAAAA";
@@ -41,6 +41,8 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
     });
 
     try {
+        // In a real app, you'd extract audio from the video source
+        // For now, we use a mock URI
         const result = await diarizeVideoSpeakers({
             audioDataUri: MOCK_AUDIO_URI
         });
@@ -114,7 +116,7 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
           {speakers.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {speakers.map((speaker) => (
-                <Card key={speaker.id} className="overflow-hidden">
+                <Card key={speaker.id} className="flex flex-col">
                   <CardHeader className="flex flex-row items-start bg-muted/50 gap-4">
                     <Avatar className="h-12 w-12 border">
                       <AvatarImage src={speaker.avatarUrl} alt={speaker.displayName} />
@@ -127,7 +129,13 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
                        <p className="text-xs text-muted-foreground">ID: {speaker.id}</p>
                     </div>
                   </CardHeader>
-                  <CardContent className="p-4 flex items-center justify-end gap-2">
+                  <CardContent className="p-4 flex-1 space-y-3">
+                      <p className="text-sm font-semibold text-muted-foreground">First Appearance</p>
+                      <div className="text-sm text-muted-foreground italic p-3 bg-muted/50 rounded-md">
+                        First text fragment will appear here once transcription is complete.
+                      </div>
+                  </CardContent>
+                   <CardFooter className="p-4 flex items-center justify-end gap-2 bg-muted/50 border-t">
                       <Button variant="outline" size="sm" disabled>
                           <Shuffle className="h-4 w-4 mr-2" />
                           Merge
@@ -135,7 +143,7 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
                       <Button variant="destructive" size="icon" className='h-9 w-9' disabled>
                           <Trash2 className="h-4 w-4" />
                       </Button>
-                  </CardContent>
+                  </CardFooter>
                 </Card>
               ))}
             </div>
