@@ -1,1 +1,7 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/transcribe-audio-per-speaker.ts';
+import '@/ai/flows/generate-translated-audio.ts';
+import '@/ai/flows/diarize-video-speakers.ts';
+import '@/ai/flows/translate-transcriptions.ts';
