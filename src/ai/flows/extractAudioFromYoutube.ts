@@ -1,18 +1,22 @@
 'use server';
 
 /**
- * @fileOverview A flow to simulate extracting audio from a YouTube video.
+ * @fileOverview A flow to extract audio from a YouTube video.
  *
- * - extractAudioFromYoutube - A function that simulates audio extraction.
+ * - extractAudioFromYoutube - A function that handles audio extraction.
  * - ExtractAudioFromYoutubeInput - The input type for the function.
  * - ExtractAudioFromYoutubeOutput - The return type for the function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import ytdl from 'ytdl-core';
+import ffmpeg from 'fluent-ffmpeg';
+import ffmpegStatic from 'ffmpeg-static';
+import { PassThrough } from 'stream';
 
-// This is a placeholder for a real audio file that would be extracted from the video
-const MOCK_AUDIO_URI = 'data:audio/mp3;base64,SUQzBAAAAAAB9AMAAAAAAA';
+// Tell fluent-ffmpeg where to find the ffmpeg binary
+ffmpeg.setFfmpegPath(ffmpegStatic);
 
 const ExtractAudioFromYoutubeInputSchema = z.object({
   youtubeUrl: z.string().url().describe('The URL of the YouTube video.'),
@@ -41,16 +45,43 @@ const extractAudioFromYoutubeFlow = ai.defineFlow(
     outputSchema: ExtractAudioFromYoutubeOutputSchema,
   },
   async (input) => {
-    console.log(`Simulating audio extraction from: ${input.youtubeUrl}`);
-    
-    // In a real application, you would use a library like ytdl-core
-    // to download the audio from the YouTube URL and convert it to a data URI.
-    // For now, we will return a mock audio URI.
-    
-    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate network delay
+    console.log(`Starting audio extraction from: ${input.youtubeUrl}`);
 
-    return {
-      audioDataUri: MOCK_AUDIO_URI,
-    };
+    if (!ytdl.validateURL(input.youtubeUrl)) {
+        throw new Error("Invalid YouTube URL");
+    }
+
+    const audioStream = ytdl(input.youtubeUrl, {
+      quality: 'highestaudio',
+      filter: 'audioonly',
+    });
+
+    const passThrough = new PassThrough();
+    audioStream.pipe(passThrough);
+
+    const chunks: Buffer[] = [];
+
+    return new Promise((resolve, reject) => {
+        const converter = ffmpeg(passThrough)
+            .toFormat('mp3')
+            .on('start', (commandLine) => {
+                console.log('Ffmpeg started with command:', commandLine);
+            })
+            .on('error', (err) => {
+                console.error('Error during ffmpeg conversion:', err);
+                reject(err);
+            })
+            .on('end', () => {
+                console.log('Ffmpeg conversion finished.');
+                const audioBuffer = Buffer.concat(chunks);
+                const audioDataUri = `data:audio/mp3;base64,${audioBuffer.toString('base64')}`;
+                resolve({ audioDataUri });
+            })
+            .stream();
+
+        converter.on('data', (chunk) => {
+            chunks.push(chunk);
+        });
+    });
   }
 );
