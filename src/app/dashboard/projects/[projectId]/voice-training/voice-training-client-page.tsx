@@ -41,11 +41,11 @@ export default function VoiceTrainingClientPage({ project }: { project: Project 
               <div className="flex justify-between items-start">
                 <div>
                   <h3 className="text-lg font-semibold">{speaker.displayName}</h3>
-                  <p className="text-sm text-muted-foreground">Status: 
+                  <div className="text-sm text-muted-foreground">Status: 
                     <Badge variant="outline" className="ml-2">
                       {speaker.voiceModelStatus.charAt(0).toUpperCase() + speaker.voiceModelStatus.slice(1)}
                     </Badge>
-                  </p>
+                  </div>
                 </div>
                 <Button size="sm" variant={speaker.voiceModelStatus === 'ready' ? "secondary" : "default"} disabled={speaker.voiceModelStatus === 'training'}>
                   <Sparkles className="h-4 w-4 mr-2" />
