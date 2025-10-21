@@ -5,17 +5,25 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import type { Project } from '@/lib/types';
+import type { Project, Speaker } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { User, Shuffle, Trash2, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { diarizeVideoSpeakers } from '@/ai/flows/diarize-video-speakers';
+import { useToast } from '@/hooks/use-toast';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
+// This is a placeholder for a real audio file that would be extracted from the video
+const MOCK_AUDIO_URI = "data:audio/mp3;base64,SUQzBAAAAAAB9AMAAAAAAA";
+
 
 export default function SpeakersClientPage({ projectId }: { projectId: string }) {
   const { user } = useUser();
   const firestore = useFirestore();
   const [isDiarizing, setIsDiarizing] = useState(false);
+  const { toast } = useToast();
 
   const projectRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -25,14 +33,45 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
   const { data: project, isLoading } = useDoc<Project>(projectRef);
 
   const handleDiarization = async () => {
-    // We will implement the AI flow call here in the next step
+    if (!projectRef) return;
     setIsDiarizing(true);
-    console.log("Starting diarization for project:", projectId);
-    // Simulate AI processing time
-    setTimeout(() => {
-      console.log("Diarization finished");
-      setIsDiarizing(false);
-    }, 5000);
+    toast({
+        title: "Identifying speakers...",
+        description: "This may take a few moments. Please wait.",
+    });
+
+    try {
+        const result = await diarizeVideoSpeakers({
+            audioDataUri: MOCK_AUDIO_URI
+        });
+
+        const newSpeakers: Speaker[] = result.speakers.map((s, index) => ({
+            id: s.id,
+            displayName: `Speaker ${index + 1}`,
+            voiceModelStatus: 'none',
+            consent: false,
+        }));
+        
+        await updateDoc(projectRef, { 
+            speakers: newSpeakers,
+            status: 'diarizing' 
+        });
+
+        toast({
+            title: "Success!",
+            description: `Found ${newSpeakers.length} speakers in the video.`,
+        });
+
+    } catch (error) {
+        console.error("Error during diarization:", error);
+        toast({
+            variant: "destructive",
+            title: "Diarization Failed",
+            description: "Could not identify speakers. Please try again.",
+        });
+    } finally {
+        setIsDiarizing(false);
+    }
   };
 
   if (isLoading) {
