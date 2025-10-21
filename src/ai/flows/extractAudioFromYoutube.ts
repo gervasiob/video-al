@@ -16,7 +16,10 @@ import ffmpegStatic from 'ffmpeg-static';
 import { PassThrough } from 'stream';
 
 // Tell fluent-ffmpeg where to find the ffmpeg binary
-ffmpeg.setFfmpegPath(ffmpegStatic);
+if (ffmpegStatic) {
+  ffmpeg.setFfmpegPath(ffmpegStatic);
+}
+
 
 const ExtractAudioFromYoutubeInputSchema = z.object({
   youtubeUrl: z.string().url().describe('The URL of the YouTube video.'),
