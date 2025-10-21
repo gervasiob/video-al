@@ -30,6 +30,7 @@ export type TranscriptionSegment = {
 
 export type Project = {
   id: string;
+  userId: string;
   title: string;
   sourceType: 'youtube' | 'upload';
   youtubeUrl?: string;
