@@ -6,25 +6,47 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
-import { Wand, Music, Captions } from 'lucide-react';
+import { Wand, Music, Captions, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import type { Project } from '@/lib/types';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default function RenderClientPage({ project }: { project: Project }) {
+export default function RenderClientPage({ projectId }: { projectId: string }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const [progress, setProgress] = useState(0);
   const [isRendering, setIsRendering] = useState(false);
-  const [isComplete, setIsComplete] = useState(project?.status === 'ready');
+  
+  const projectRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, 'users', user.uid, 'projects', projectId);
+  }, [user, firestore, projectId]);
+
+  const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
+
+  const isComplete = project?.status === 'ready';
+
+  useEffect(() => {
+    if (project?.status === 'rendering') {
+        setIsRendering(true);
+    } else {
+        setIsRendering(false);
+    }
+  }, [project?.status]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (isRendering && progress < 100) {
       timer = setInterval(() => {
         setProgress(prev => {
-          if (prev >= 100) {
+          if (prev >= 95) { // Stop before 100 to wait for DB update
             clearInterval(timer);
-            setIsRendering(false);
-            setIsComplete(true);
-            return 100;
+            return 95;
           }
           return prev + 5;
         });
@@ -32,17 +54,47 @@ export default function RenderClientPage({ project }: { project: Project }) {
     }
     return () => clearInterval(timer);
   }, [isRendering, progress]);
-  
-  useEffect(() => {
-    if (project?.status === 'rendering') {
-        setIsRendering(true);
-        setProgress(35); // Initial progress for demo
-    }
-  }, [project?.status]);
 
-  const handleStartRendering = () => {
+  const handleStartRendering = async () => {
+    if (!projectRef) return;
     setIsRendering(true);
     setProgress(5);
+    try {
+      await updateDoc(projectRef, { status: 'rendering' });
+      toast({ title: "Rendering started!" });
+
+      // Simulate rendering time
+      await new Promise(resolve => setTimeout(resolve, 5500)); // ~5s for progress bar
+      
+      await updateDoc(projectRef, { status: 'ready' });
+      setProgress(100);
+      toast({ title: "Rendering Complete!", description: "Your video is ready to be shared." });
+
+    } catch (error) {
+      console.error("Error during rendering:", error);
+      toast({ variant: "destructive", title: "Error", description: "Failed to render the video." });
+      setIsRendering(false);
+    }
+  }
+  
+  if (isProjectLoading) {
+      return (
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-1/3" />
+                    <Skeleton className="h-5 w-2/3" />
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <Skeleton className="h-24 w-full" />
+                    <Skeleton className="h-32 w-full" />
+                </CardContent>
+            </Card>
+            <div className="flex justify-end gap-2">
+                <Skeleton className="h-10 w-32" />
+            </div>
+        </div>
+      )
   }
 
   if (!project) {
@@ -107,7 +159,7 @@ export default function RenderClientPage({ project }: { project: Project }) {
           </Link>
         ) : (
           <Button onClick={handleStartRendering} disabled={isRendering}>
-            <Wand className="h-4 w-4 mr-2" />
+            {isRendering ? <LoaderCircle className="h-4 w-4 mr-2 animate-spin" /> : <Wand className="h-4 w-4 mr-2" />}
             {isRendering ? 'Rendering...' : 'Start Rendering'}
           </Button>
         )}
