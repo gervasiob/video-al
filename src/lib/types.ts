@@ -14,7 +14,7 @@ export type ProjectStatus =
 export type Speaker = {
   id: string;
   displayName: string;
-  avatarUrl: string;
+  avatarUrl?: string;
   mergedFrom?: string[];
   voiceModelStatus: 'none' | 'training' | 'ready' | 'error';
   consent: boolean;

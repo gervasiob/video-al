@@ -1,13 +1,8 @@
-import { getMockProject } from '@/lib/mock-data';
-import { Project } from '@/lib/types';
+'use client';
+
 import SpeakersClientPage from './speakers-client-page';
 
 export default function SpeakersPage({ params }: { params: { projectId: string } }) {
-  const project = getMockProject(params.projectId);
-
-  if (!project) {
-    return <div>Project not found</div>;
-  }
-
-  return <SpeakersClientPage project={project} />;
+  // The client page will now fetch the project data
+  return <SpeakersClientPage projectId={params.projectId} />;
 }

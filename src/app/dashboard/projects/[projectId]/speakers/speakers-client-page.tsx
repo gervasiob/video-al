@@ -5,53 +5,124 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { Project } from '@/lib/types';
-import { User, Shuffle, Trash2 } from 'lucide-react';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { User, Shuffle, Trash2, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default function SpeakersClientPage({ project }: { project: Project }) {
+export default function SpeakersClientPage({ projectId }: { projectId: string }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const [isDiarizing, setIsDiarizing] = useState(false);
+
+  const projectRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, 'users', user.uid, 'projects', projectId);
+  }, [user, firestore, projectId]);
+
+  const { data: project, isLoading } = useDoc<Project>(projectRef);
+
+  const handleDiarization = async () => {
+    // We will implement the AI flow call here in the next step
+    setIsDiarizing(true);
+    console.log("Starting diarization for project:", projectId);
+    // Simulate AI processing time
+    setTimeout(() => {
+      console.log("Diarization finished");
+      setIsDiarizing(false);
+    }, 5000);
+  };
+
+  if (isLoading) {
+    return (
+       <Card>
+        <CardHeader>
+          <Skeleton className="h-7 w-1/3" />
+          <Skeleton className="h-4 w-2/3" />
+        </CardHeader>
+        <CardContent>
+            <div className="text-center py-16 border-dashed border-2 rounded-lg">
+                <LoaderCircle className="mx-auto h-12 w-12 text-muted-foreground animate-spin" />
+                <h3 className="mt-4 text-lg font-medium">Loading Project...</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Please wait while we fetch your project details.</p>
+            </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!project) {
+    return <div>Project not found.</div>
+  }
+
+  const speakers = project.speakers || [];
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Identified Speakers</CardTitle>
           <CardDescription>
-            We&apos;ve detected {project.speakers.length} speakers in your video. Please review, rename, or merge them as needed.
+            {speakers.length > 0 
+              ? `We've detected ${speakers.length} speakers. Review, rename, or merge them as needed.`
+              : `Run speaker identification to detect the different speakers in your video.`
+            }
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {project.speakers.map((speaker) => (
-              <Card key={speaker.id} className="overflow-hidden">
-                <CardHeader className="flex flex-row items-start bg-muted/50 gap-4">
-                  <Avatar className="h-12 w-12 border">
-                    <AvatarImage src={speaker.avatarUrl} alt={speaker.displayName} />
-                    <AvatarFallback>
-                      <User />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid gap-1.5 flex-1">
-                     <Input className="text-lg font-semibold" defaultValue={speaker.displayName} />
-                     <p className="text-xs text-muted-foreground">ID: {speaker.id}</p>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-4 flex items-center justify-end gap-2">
-                    <Button variant="outline" size="sm">
-                        <Shuffle className="h-4 w-4 mr-2" />
-                        Merge
+          {speakers.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {speakers.map((speaker) => (
+                <Card key={speaker.id} className="overflow-hidden">
+                  <CardHeader className="flex flex-row items-start bg-muted/50 gap-4">
+                    <Avatar className="h-12 w-12 border">
+                      <AvatarImage src={speaker.avatarUrl} alt={speaker.displayName} />
+                      <AvatarFallback>
+                        <User />
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="grid gap-1.5 flex-1">
+                       <Input className="text-lg font-semibold" defaultValue={speaker.displayName} />
+                       <p className="text-xs text-muted-foreground">ID: {speaker.id}</p>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4 flex items-center justify-end gap-2">
+                      <Button variant="outline" size="sm" disabled>
+                          <Shuffle className="h-4 w-4 mr-2" />
+                          Merge
+                      </Button>
+                      <Button variant="destructive" size="icon" className='h-9 w-9' disabled>
+                          <Trash2 className="h-4 w-4" />
+                      </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+             <div className="text-center py-16 border-dashed border-2 rounded-lg">
+                <User className="mx-auto h-12 w-12 text-muted-foreground" />
+                <h3 className="mt-4 text-lg font-medium">No Speakers Identified Yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Click the button below to start identifying speakers from your video.</p>
+                <div className="mt-6">
+                    <Button onClick={handleDiarization} disabled={isDiarizing}>
+                        {isDiarizing ? (
+                            <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Identifying...</>
+                        ) : (
+                            'Identify Speakers'
+                        )}
                     </Button>
-                    <Button variant="destructive" size="icon" className='h-9 w-9'>
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                </div>
+            </div>
+          )}
         </CardContent>
       </Card>
       <div className="flex justify-end gap-2">
-        <Button variant="outline">Re-run Diarization</Button>
+        <Button variant="outline" onClick={handleDiarization} disabled={isDiarizing || speakers.length === 0}>
+            {isDiarizing ? 'Identifying...' : 'Re-run Identification'}
+        </Button>
         <Link href={`/dashboard/projects/${project.id}/transcript`}>
-          <Button>Confirm Speakers & Continue</Button>
+          <Button disabled={speakers.length === 0}>Confirm Speakers & Continue</Button>
         </Link>
       </div>
     </div>
