@@ -1,0 +1,107 @@
+/**
+ * @fileOverview Firestore Security Rules for the Video Alchemist application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model.  Each user can only
+ * access their own data, and data is segregated by user ID in the Firestore
+ * path. This prevents unauthorized data access and ensures privacy.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, providing clear ownership.
+ * Projects are stored under /users/{userId}/projects/{projectId}, and speakers
+ * are stored under /users/{userId}/projects/{projectId}/speakers/{speakerId}.
+ *
+ * Key Security Decisions:
+ * - Users can only create, read, update, and delete their own projects and speakers.
+ * - Listing of all users is disallowed.
+ * - No public data is exposed via `allow get, list: if true;`.
+ *
+ * Denormalization for Authorization:
+ * Path-based ownership is used throughout, with the userId in the path being
+ * the single source of truth for authorization.  This eliminates the need for
+ * `get()` calls to verify ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Secures the user profile document.  Only the authenticated user can read and write their own profile.
+     * @path /users/{userId}
+     * @allow (create) User with ID matching auth UID can create their profile.
+     * @allow (get) Authenticated user can read their own profile.
+     * @allow (update) Authenticated user can update their own profile.
+     * @allow (delete) Authenticated user can delete their own profile.
+     * @deny (create) User attempts to create a profile with an ID that doesn't match their auth UID.
+     * @deny (get) User attempts to read another user's profile.
+     * @deny (update) User attempts to update another user's profile.
+     * @deny (delete) User attempts to delete another user's profile.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      // isSignedIn() helper function checks if the request is authenticated.
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Secures project documents.  Only the owner of the project can read and write it.
+     * @path /users/{userId}/projects/{projectId}
+     * @allow (create) User can create a project under their user ID.
+     * @allow (get) Authenticated user can read their own project.
+     * @allow (update) Authenticated user can update their own project.
+     * @allow (delete) Authenticated user can delete their own project.
+     * @deny (create) User attempts to create a project under another user's ID.
+     * @deny (get) User attempts to read a project under another user's ID.
+     * @deny (update) User attempts to update a project under another user's ID.
+     * @deny (delete) User attempts to delete a project under another user's ID.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Secures speaker documents. Only the owner of the parent project can read and write speakers.
+     * @path /users/{userId}/projects/{projectId}/speakers/{speakerId}
+     * @allow (create) User can create a speaker under their project.
+     * @allow (get) Authenticated user can read their own speaker.
+     * @allow (update) Authenticated user can update their own speaker.
+     * @allow (delete) Authenticated user can delete their own speaker.
+     * @deny (create) User attempts to create a speaker under another user's project.
+     * @deny (get) User attempts to read a speaker under another user's project.
+     * @deny (update) User attempts to update a speaker under another user's project.
+     * @deny (delete) User attempts to delete a speaker under another user's project.
+     * @principle Enforces document ownership for all operations via path-based ownership.
+     */
+    match /users/{userId}/projects/{projectId}/speakers/{speakerId} {
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+  }
+
+  // Helper function to determine if the user is signed in.
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  // Helper function to determine if the user is the owner of the resource.
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  // Helper function to determine if the user is the owner of the existing resource.
+  function isExistingOwner(userId) {
+    return isSignedIn() && isOwner(userId) && resource != null;
+  }
+}

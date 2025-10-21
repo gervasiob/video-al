@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Video Alchemist application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a video processing project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the project entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Project)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the project."
+        },
+        "sourceType": {
+          "type": "string",
+          "description": "Source type of the video: 'youtube' or 'upload'."
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "description": "URL of the YouTube video (if sourceType is 'youtube')."
+        },
+        "sourceVideoPath": {
+          "type": "string",
+          "description": "Path to the uploaded video in Cloud Storage (if sourceType is 'upload')."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the project: 'idle', 'uploading', 'diarizing', 'translating', 'tts_training', 'rendering', 'ready'."
+        },
+        "sourceLangDetected": {
+          "type": "string",
+          "description": "Detected language of the source video."
+        },
+        "sourceLangConfirmed": {
+          "type": "string",
+          "description": "Confirmed language of the source video (can be corrected by the user)."
+        },
+        "targetLangs": {
+          "type": "array",
+          "description": "List of target languages for translation.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hasRights": {
+          "type": "boolean",
+          "description": "Indicates if the user has the rights to process the video."
+        },
+        "requireConsent": {
+          "type": "boolean",
+          "description": "Indicates if voice cloning requires consent."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of project creation.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of last project update.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "sourceType",
+        "status",
+        "sourceLangDetected",
+        "targetLangs",
+        "hasRights",
+        "requireConsent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Speaker": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Speaker",
+      "type": "object",
+      "description": "Represents a speaker in a video project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the speaker entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Speaker)"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the speaker."
+        },
+        "mergedFrom": {
+          "type": "array",
+          "description": "List of speaker IDs that were merged into this speaker.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "voiceModelStatus": {
+          "type": "string",
+          "description": "Status of the voice model: 'none', 'training', 'ready', 'error'."
+        },
+        "voiceModelRef": {
+          "type": "string",
+          "description": "Reference to the trained voice model."
+        },
+        "consent": {
+          "type": "boolean",
+          "description": "Indicates if the user has given consent for voice cloning."
+        },
+        "consentProofPath": {
+          "type": "string",
+          "description": "Path to the consent proof (e.g., signed document)."
+        },
+        "samples": {
+          "type": "array",
+          "description": "List of audio samples used for voice training.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "displayName",
+        "voiceModelStatus",
+        "consent"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles.  The `userId` parameter corresponds to the Firebase Authentication UID.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matching the Firebase Auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Stores video processing projects for a specific user. The `userId` is denormalized via path-based ownership, ensuring authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matching the Firebase Auth UID."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/projects/{projectId}/speakers/{speakerId}",
+        "definition": {
+          "entityName": "Speaker",
+          "schema": {
+            "$ref": "#/backend/entities/Speaker"
+          },
+          "description": "Stores speaker information for a specific project. The `userId` is denormalized via path-based ownership, ensuring authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matching the Firebase Auth UID."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "speakerId",
+              "description": "The unique identifier for the speaker."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, aligning with the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It also incorporates structural segregation (homogeneous security posture) and standardized access modeling.\n\n**Authorization Independence:** Authorization independence is achieved primarily through path-based ownership. All data related to a user's project (projects, speakers) are stored under the `/users/{userId}` path, eliminating the need for `get()` calls in security rules to determine ownership. This ensures atomic operations and simplifies debugging.\n\n**Structural Segregation:** The data is segregated based on ownership. All projects and related subcollections (speakers) are nested under the user's document (`/users/{userId}`), ensuring a homogeneous security posture for all documents within those collections. There is no mixing of public and private data within the same collection.\n\n**Access Modeling:** The structure utilizes path-based ownership. Project data and speaker data are located under `/users/{userId}/projects/{projectId}` and `/users/{userId}/projects/{projectId}/speakers/{speakerId}`. This clearly defines ownership and simplifies security rules based on `request.auth.uid`.\n\n**QAPs (Rules are not Filters):** The path-based ownership structure supports secure `list` operations. Security rules can easily filter list operations based on the `userId` segment of the path, ensuring that users can only access their own projects and speakers. For example, a rule can allow listing projects only if `request.auth.uid == userId`.\n\n**Invariants:** The structure supports the integrity of ownership. Because project and speaker data reside under the user's document, the security rules can easily enforce that the `userId` field in the `Project` document matches the `request.auth.uid`. Timestamps can be enforced via rules on document creation/update. Denormalized data is not explicitly present in this structure because it is not required, however, the data structure and rules provided support denormalized data by using path-based ownership that does not require `get()` operations on parent documents.\n\nThis structure ensures that all security rules can be based on `request.auth.uid` and the document path, eliminating the need for complex `get()` calls and ensuring that rules are not used as filters."
+  }
+}
