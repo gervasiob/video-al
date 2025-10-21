@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, MoreHorizontal } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, FolderKanban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
