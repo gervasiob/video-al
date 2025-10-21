@@ -8,10 +8,11 @@ import { Input } from '@/components/ui/input';
 import type { Project, Speaker } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import { User, Shuffle, Trash2, LoaderCircle } from 'lucide-react';
+import { User, Shuffle, Trash2, LoaderCircle, Youtube } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { diarizeVideoSpeakers } from '@/ai/flows/diarize-video-speakers';
+import { extractAudioFromYoutube } from '@/ai/flows/extractAudioFromYoutube';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 
@@ -33,36 +34,45 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
   const { data: project, isLoading } = useDoc<Project>(projectRef);
 
   const handleDiarization = async () => {
-    if (!projectRef) return;
+    if (!projectRef || !project) return;
     setIsDiarizing(true);
-    toast({
-        title: "Identifying speakers...",
-        description: "This may take a few moments. Please wait.",
-    });
+    let audioUri = MOCK_AUDIO_URI;
 
     try {
-        // In a real app, you'd extract audio from the video source
-        // For now, we use a mock URI
-        const result = await diarizeVideoSpeakers({
-            audioDataUri: MOCK_AUDIO_URI
-        });
+      if (project.sourceType === 'youtube' && project.youtubeUrl) {
+          toast({
+              title: "Extracting audio from YouTube...",
+              description: "This may take a moment. Please wait.",
+          });
+          const audioResult = await extractAudioFromYoutube({ youtubeUrl: project.youtubeUrl });
+          audioUri = audioResult.audioDataUri;
+      }
+      
+      toast({
+          title: "Identifying speakers...",
+          description: "This may take a few moments. Please wait.",
+      });
 
-        const newSpeakers: Speaker[] = result.speakers.map((s, index) => ({
-            id: s.id,
-            displayName: `Speaker ${index + 1}`,
-            voiceModelStatus: 'none',
-            consent: false,
-        }));
-        
-        await updateDoc(projectRef, { 
-            speakers: newSpeakers,
-            status: 'diarizing' 
-        });
+      const result = await diarizeVideoSpeakers({
+          audioDataUri: audioUri
+      });
 
-        toast({
-            title: "Success!",
-            description: `Found ${newSpeakers.length} speakers in the video.`,
-        });
+      const newSpeakers: Speaker[] = result.speakers.map((s, index) => ({
+          id: s.id,
+          displayName: `Speaker ${index + 1}`,
+          voiceModelStatus: 'none',
+          consent: false,
+      }));
+      
+      await updateDoc(projectRef, { 
+          speakers: newSpeakers,
+          status: 'diarizing' 
+      });
+
+      toast({
+          title: "Success!",
+          description: `Found ${newSpeakers.length} speakers in the video.`,
+      });
 
     } catch (error) {
         console.error("Error during diarization:", error);
@@ -149,7 +159,7 @@ export default function SpeakersClientPage({ projectId }: { projectId: string })
             </div>
           ) : (
              <div className="text-center py-16 border-dashed border-2 rounded-lg">
-                <User className="mx-auto h-12 w-12 text-muted-foreground" />
+                {project.sourceType === 'youtube' ? <Youtube className="mx-auto h-12 w-12 text-muted-foreground" /> : <User className="mx-auto h-12 w-12 text-muted-foreground" />}
                 <h3 className="mt-4 text-lg font-medium">No Speakers Identified Yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground">Click the button below to start identifying speakers from your video.</p>
                 <div className="mt-6">
