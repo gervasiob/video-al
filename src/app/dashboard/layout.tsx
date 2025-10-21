@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
   Bell,
@@ -10,12 +12,25 @@ import { Button } from '@/components/ui/button';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
 import { Badge } from '@/components/ui/badge';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Project } from '@/lib/types';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const projectsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, 'users', user.uid, 'projects');
+  }, [user, firestore]);
+
+  const { data: projects } = useCollection<Project>(projectsQuery);
+
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
       <div className="hidden border-r bg-card md:block">
@@ -45,9 +60,11 @@ export default function DashboardLayout({
               >
                 <FolderKanban className="h-4 w-4" />
                 Projects
-                <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                  5
-                </Badge>
+                {projects && (
+                  <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                    {projects.length}
+                  </Badge>
+                )}
               </Link>
                <Link
                 href="/dashboard/projects/new"

@@ -1,3 +1,4 @@
+import type { Timestamp } from 'firebase/firestore';
 
 export type ProjectStatus =
   | 'idle'
@@ -39,8 +40,8 @@ export type Project = {
   targetLangs: string[];
   hasRights: boolean;
   requireConsent: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | Timestamp;
+  updatedAt: Date | Timestamp;
   speakers: Speaker[];
   transcription?: TranscriptionSegment[];
 };
