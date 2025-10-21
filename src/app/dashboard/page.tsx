@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, MoreHorizontal, FolderKanban, Youtube, FileVideo } from 'lucide-react';
+import { useState } from 'react';
+import { PlusCircle, MoreHorizontal, FolderKanban, Youtube, FileVideo, Trash2, Copy, Edit, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -20,15 +21,27 @@ import {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
-  DropdownMenuPortal
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/page-header';
 import { Project, ProjectStatus } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, deleteDoc, addDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 const statusStyles: Record<ProjectStatus, string> = {
   ready: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-800',
@@ -63,6 +76,11 @@ function ProjectCardSkeleton() {
 export default function DashboardPage() {
   const { user } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isDuplicating, setIsDuplicating] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
   
   const projectsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -76,6 +94,65 @@ export default function DashboardPage() {
     const dateObj = date instanceof Date ? date : new Date(date.seconds * 1000);
     return formatDistanceToNow(dateObj, { addSuffix: true });
   }
+
+  const openDeleteDialog = (projectId: string) => {
+    setProjectToDelete(projectId);
+    setDialogOpen(true);
+  };
+
+  const handleDeleteProject = async () => {
+    if (!user || !projectToDelete) return;
+    setIsDeleting(projectToDelete);
+    try {
+      const projectRef = doc(firestore, 'users', user.uid, 'projects', projectToDelete);
+      await deleteDoc(projectRef);
+      toast({
+        title: "Project deleted",
+        description: "The project has been successfully deleted.",
+      });
+    } catch (error) {
+      console.error("Error deleting project: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to delete the project.",
+      });
+    } finally {
+      setIsDeleting(null);
+      setDialogOpen(false);
+      setProjectToDelete(null);
+    }
+  };
+
+  const handleDuplicateProject = async (originalProject: Project) => {
+    if (!user) return;
+    setIsDuplicating(originalProject.id);
+    try {
+      const { id, ...projectData } = originalProject;
+      const newProject = {
+        ...projectData,
+        title: `${originalProject.title} (Copia)`,
+        status: 'idle' as ProjectStatus,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const projectsCollection = collection(firestore, 'users', user.uid, 'projects');
+      await addDoc(projectsCollection, newProject);
+      toast({
+        title: "Project duplicated",
+        description: "The project has been successfully duplicated.",
+      });
+    } catch (error) {
+      console.error("Error duplicating project: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to duplicate the project.",
+      });
+    } finally {
+      setIsDuplicating(null);
+    }
+  };
 
   return (
     <>
@@ -118,15 +195,29 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg font-medium truncate pr-2">{project.title}</CardTitle>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button aria-haspopup="true" size="icon" variant="ghost">
-                        <MoreHorizontal className="h-4 w-4" />
+                      <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isDeleting === project.id || isDuplicating === project.id}>
+                         {(isDeleting === project.id || isDuplicating === project.id) ? (
+                          <LoaderCircle className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <MoreHorizontal className="h-4 w-4" />
+                        )}
                         <span className="sr-only">Toggle menu</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>Edit</DropdownMenuSubTrigger>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link href={`/dashboard/projects/${project.id}/edit`}>
+                          <Edit className="mr-2 h-4 w-4" />
+                          Edit
+                        </Link>
+                      </DropdownMenuItem>
+                       <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                            <FileVideo className="mr-2 h-4 w-4" />
+                            Source
+                        </DropdownMenuSubTrigger>
                          <DropdownMenuPortal>
                             <DropdownMenuSubContent>
                                 {project.sourceType === 'youtube' ? (
@@ -143,8 +234,15 @@ export default function DashboardPage() {
                             </DropdownMenuSubContent>
                         </DropdownMenuPortal>
                       </DropdownMenuSub>
-                      <DropdownMenuItem>Duplicate</DropdownMenuItem>
-                      <DropdownMenuItem className="text-red-600">Delete</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleDuplicateProject(project)} disabled={isDuplicating === project.id}>
+                        <Copy className="mr-2 h-4 w-4" />
+                        Duplicate
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onClick={() => openDeleteDialog(project.id)} disabled={isDeleting === project.id}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
               </CardHeader>
@@ -167,6 +265,24 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
+       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete your
+              project and remove its data from our servers.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteProject} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {isDeleting ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
