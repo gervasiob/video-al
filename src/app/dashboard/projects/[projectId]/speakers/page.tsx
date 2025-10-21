@@ -1,5 +1,3 @@
-'use client';
-
 import SpeakersClientPage from './speakers-client-page';
 
 export default function SpeakersPage({ params }: { params: { projectId: string } }) {
